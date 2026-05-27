@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>김광기 과학교사의 역습</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Malgun Gothic', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        #game-container {
+            background-color: #1e1e1e;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,255,0,0.1);
+            width: 90%;
+            max-width: 650px;
+            text-align: center;
+        }
+        .hp-bar-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .hp-box {
+            width: 45%;
+            background: #2d2d2d;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .hp-bar {
+            height: 20px;
+            background-color: #ff4d4d;
+            width: 100%;
+            transition: width 0.5s;
+            border-radius: 3px;
+        }
+        #log-window {
+            background-color: #000;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+            border-radius: 5px;
+            text-align: left;
+            margin-bottom: 20px;
+            white-space: pre-wrap;
+        }
+        input[type="text"] {
+            width: 70%;
+            padding: 10px;
+            background-color: #2d2d2d;
+            border: 1px solid #555;
+            color: #fff;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #007bc4;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #005fa3;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h2>👨‍🏫 김광기 과학교사의 역습 👨‍🏫</h2>
+    
+    <div class="hp-bar-container">
+        <div class="hp-box">
+            <div>학생 HP: <span id="player-hp-text">100</span></div>
+            <div style="background:#555;"><div id="player-hp-bar" class="hp-bar"></div></div>
+        </div>
+        <div class="hp-box">
+            <div>김광기 교사 HP: <span id="teacher-hp-text">100</span></div>
+            <div style="background:#555;"><div id="teacher-hp-bar" class="hp-bar"></div></div>
+        </div>
+    </div>
+
+    <div id="log-window">▶ 게임 로딩 중...</div>
+
+    <div id="input-container">
+        <input type="text" id="user-input" placeholder="정답을 입력하고 Enter를 누르세요..." onkeypress="handleKeyPress(event)">
+        <button onclick="submitAnswer()">제출</button>
+    </div>
+</div>
+
+<script>
+    let playerHp = 100;
+    let teacherHp = 100;
+    let currentPhase = 1;
+    let currentQuestionIdx = 0;
+
+    const phase1Questions = [
+        { q: "인간의 비루한 육안이 가진 분해능의 한계를 극복하기 위해, 가시광선의 굴절 법칙을 교묘하게 조작하여 미시 세계의 광학적 해상도를 기하급수적으로 증폭시키는 이 위대한 광학 장비의 이름은 무엇이냐!", a: "현미경" },
+        { q: "스스로의 핵과 세포 소기관마저 무자비하게 폐기 처분하면서까지 내부 공간을 확보하고, 철(Fe) 이온을 품은 헤모글로빈으로 배 속을 가득 채워 체순환계 전체에 산소 분자를 택배 배달하는 이 원반형 운송 특화 세포는!", a: "적혈구" },
+        { q: "기저막이라는 단백질 융단 위에 빽빽하게 밀집 결합하여 개체의 최외곽 피부나 내장 기관의 내벽을 도배하듯 덮고 있으며, 물리적 방어망 형성뿐만 아니라 물질의 분비와 흡수라는 최전방 게이트키퍼 역할을 수행하는 이 세포 군단의 정체는 무엇이냐!", a: "상피세포" }
+    ];
+
+    const phase2Questions = [
+        { q: "호모토피와 호몰로지를 묻겠다! 그 바탕이 되는 '위상공간'과 '사슬 복합체'의 엄밀한 대수적 정의와 호몰로지 군의 정의를 서술해 보아라!\n(필수 키워드: 위상공간, 사슬 복합체, 몫군)", k: ["위상공간", "사슬 복합체", "몫군"], model: "위상공간과 사슬 복합체를 이용해 몫군으로 호몰로지 군을 정의합니다." },
+        { q: "ZFC 공리계 관점에서 '가산집합'과 '전단사 함수'를 명확히 규정하고, 칸토어의 대각선 논법을 통해 실수의 농도가 자연수보다 큼을 증명하는 논리를 서술하라!\n(필수 키워드: 전단사, 가산, 모순)", k: ["전단사", "가산", "모순"], model: "자연수와 전단사 함수를 가진 가산 집합이라 가정하면 대각선 논법에 의해 모순이 생깁니다." },
+        { q: "괴델의 불완전성 정리의 메타수학적 정의와 제 1, 2정리가 시사하는 본질적 의미를 공리계와 논리를 섞어 서술하라!\n(필수 키워드: 무모순, 완전, 결정 불가능)", k: ["무모순", "완전", "결정 불가능"], model: "공리계 내에 무모순과 완전성은 공존할 수 없고 결정 불가능한 명제가 존재합니다." },
+        { q: "유진 위그너가 경탄한 '수학의 불가해한 유용성'이 플라톤의 이데아, 칸트의 물자체, 니체의 권력에의 의지 관점에서 어떻게 변화했는지 그 흐름을 논술하라!\n(필수 키워드: 이데아, 물자체, 권력에의 의지)", k: ["이데아", "물자체", "권력에의 의지"], model: "플라톤의 이데아, 칸트의 물자체를 지나 니체는 이를 권력에의 의지가 만든 허구라 보았습니다." }
+    ];
+
+    const logWin = document.getElementById('log-window');
+
+    function addLog(text) {
+        logWin.innerHTML += "\n" + text;
+        logWin.scrollTop = logWin.scrollHeight;
+    }
+
+    function updateHp() {
+        document.getElementById('player-hp-text').innerText = playerHp;
+        document.getElementById('teacher-hp-text').innerText = teacherHp;
+        document.getElementById('player-hp-bar').style.width = Math.max(0, playerHp) + "%";
+        document.getElementById('teacher-hp-bar').style.width = Math.max(0, teacherHp) + "%";
+    }
+
+    function initGame() {
+        logWin.innerHTML = "[교실 안... 평화로운 과학 시간]\n학생: \"선생님! 저 선행학습 다 끝내서 중학 과학 시시한데 자도 되나요?\"\n\n김광기 선생님: \"오호라, 그렇다면 이 선생님이 너의 지식을 특별히 점검해 주마. 분필을 잡아라.\"\n\n⚔️ [1페이즈: 워밍업 시작] ⚔️";
+        showQuestion();
+    }
+
+    function showQuestion() {
+        if (currentPhase === 1) {
+            addLog(`\n김광기 선생님: "${phase1Questions[currentQuestionIdx].q}"`);
+        } else {
+            addLog(`\n🌌 [BOSS] 김광기 선생님: "${phase2Questions[currentQuestionIdx].q}"`);
+        }
+    }
+
+    function handleKeyPress(e) {
+        if (e.key === 'Enter') submitAnswer();
+    }
+
+    function submitAnswer() {
+        const inputEl = document.getElementById('user-input');
+        const ans = inputEl.value.trim();
+        if(!ans) return;
+        inputEl.value = "";
+
+        if (currentPhase === 1) {
+            let target = phase1Questions[currentQuestionIdx];
+            if (ans === target.a) {
+                addLog(`▶ 내 답변: ${ans}\n✨ 정답이다! 선생님에게 타격!`);
+                teacher_hp -= 34;
+            } else {
+                addLog(`▶ 내 답변: ${ans}\n❌ 틀렸다! (정답: ${target.a}) 지식의 파편에 맞았습니다.`);
+                player_hp -= 35;
+            }
+            currentQuestionIdx++;
+            updateHp();
+
+            if (player_hp <= 0) {
+                endGame(false);
+                return;
+            }
+
+            if (currentQuestionIdx >= phase1Questions.length || teacher_hp <= 0) {
+                startPhase2();
+                return;
+            }
+        } else {
+            let target = phase2Questions[currentQuestionIdx];
+            let missing = [];
+            target.k.forEach(k => { if(!ans.includes(k)) missing.push(k); });
+
+            if (missing.length === 0) {
+                addLog(`▶ 내 답변: ${ans}\n💥 정밀 논증 성공! 선생님의 공리계에 치명타!`);
+                teacher_hp -= 25;
+            } else {
+                addLog(`▶ 내 답변: ${ans}\n⚡ 콰과광! 논리 부족! 필수 키워드 [${missing.join(', ')}] 누락!\n💡 [선생님의 비웃음]: "${target.model}"`);
+                player_hp -= 35;
+            }
+            currentQuestionIdx++;
+            updateHp();
+
+            if (player_hp <= 0) {
+                endGame(false);
+                return;
+            }
+            if (teacher_hp <= 0) {
+                endGame(true);
+                return;
+            }
+        }
+        
+        if (currentQuestionIdx < (currentPhase === 1 ? phase1Questions.length : phase2Questions.length)) {
+            showQuestion();
+        } else if (currentPhase === 2) {
+            endGame(teacher_hp <= 0);
+        }
+    }
+
+    function startPhase2() {
+        currentPhase = 2;
+        currentQuestionIdx = 0;
+        teacherHp = 100;
+        updateHp();
+        addLog("\n==================================================");
+        addLog("김광기 선생님: \"크하하하! 고작 고등 과학 따위로 우주를 이해했다고 착각하지 마라! 진짜 '선행'이 뭔지 보여주마!\"");
+        addLog("==================================================");
+        addLog("\n🌌 [경고] 교실이 우주 공간으로 변이합니다! 선생님이 '대학원생 모드'로 각성했습니다!");
+        showQuestion();
+    }
+
+    function endGame(isWin) {
+        document.getElementById('input-container').classList.add('hidden');
+        addLog("\n==================================================");
+        addLog("...전투 종료... 과연 그 결과는?!");
+        addLog("==================================================\n");
+        
+        if (isWin) {
+            addLog("김광기 선생님: (안경에 금이 가며 무릎을 꿇는다...) \"크윽... 완벽하다. 나의 이데아적 논증마저 깨부수다니... 네놈의 깊이는 나를 넘었다...\"");
+            addLog("김광기 선생님: (손을 떨며 나이스를 켠다) \"약속대로 상점을 주마... '수업 태도 우수'로... 상점 1점이다. 이제 엎드려 자라.\"");
+            addLog("\n🏆 [System] 승리! 우주의 진리를 깨닫고 '상점 1점'을 획득했습니다! (HAPPY ENDING)");
+        } else {
+            addLog("김광기 선생님: (안경을 스윽 치켜올린다) \"어설픈 지식은 오만을 부르고 오만은 파멸을 부른다! 건방진 태도로 벌점 1점이다.\"");
+            addLog("김광기 선생님: \"그리고 방과 후에 생물실로 따라와라. 대학원생의 삶이 어떤 것인지 채집해주마.\"");
+            addLog("\n💀 [System] 패배... 벌점 1점을 받았습니다. 랩실 노예로 강제 징집됩니다. (BAD ENDING)");
+        }
+    }
+
+    window.onload = initGame;
+</script>
+</body>
+</html>
